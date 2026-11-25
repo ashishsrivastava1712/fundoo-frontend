@@ -7,7 +7,7 @@ import {
     toggleTrash
 } from "../services/noteService";
 /*
- * Component Name : DashboardPage
+ * Component Name : DashboardPagee
  * Description    : Displays notes and handles note creation and pinning.
  * Author         : Ashish Srivastava
  * Date           : 25/11/2026
