@@ -1,9 +1,14 @@
 import { useEffect, useState } from "react";
-import { getAllNotes } from "../services/noteService";
-
+import {
+    getAllNotes,
+    createNote,
+    togglePin,
+    toggleArchive,
+    toggleTrash
+} from "../services/noteService";
 /*
- * Component Name : DashboardPage
- * Description    : Fetches and displays notes of the authenticated user.
+ * Component Name : DashboardPagee
+ * Description    : Displays notes and handles note creation and pinning.
  * Author         : Ashish Srivastava
  * Date           : 25/11/2026
  */
@@ -11,7 +16,13 @@ import { getAllNotes } from "../services/noteService";
 function DashboardPage() {
 
     const [notes, setNotes] = useState([]);
+    const [formData, setFormData] = useState({
+        title: "",
+        description: ""
+    });
+
     const [loading, setLoading] = useState(true);
+    const [creating, setCreating] = useState(false);
     const [message, setMessage] = useState("");
 
     // Fetches notes from the backend API.
@@ -28,6 +39,76 @@ function DashboardPage() {
         }
     };
 
+    // Updates note form fields.
+    const handleChange = (e) => {
+        setFormData({
+            ...formData,
+            [e.target.name]: e.target.value
+        });
+    };
+
+    // Creates a new note and refreshes the dashboard.
+    const handleSubmit = async (e) => {
+        e.preventDefault();
+        setCreating(true);
+        setMessage("");
+
+        try {
+            await createNote(formData);
+
+            setFormData({
+                title: "",
+                description: ""
+            });
+
+            setMessage("Note created successfully!");
+            await fetchNotes();
+        } catch (error) {
+            setMessage(
+                error.response?.data?.message || "Failed to create note."
+            );
+        } finally {
+            setCreating(false);
+        }
+    };
+
+    // Toggles pin status and refreshes the dashboard.
+    const handlePin = async (noteId) => {
+        try {
+            await togglePin(noteId);
+            setMessage("Note pin status updated successfully!");
+            await fetchNotes();
+        } catch (error) {
+            setMessage(
+                error.response?.data?.message || "Failed to update pin status."
+            );
+        }
+    };
+    // Toggles archive status and refreshes the dashboard.
+    const handleArchive = async (noteId) => {
+        try {
+            await toggleArchive(noteId);
+            setMessage("Note archive status updated successfully!");
+            await fetchNotes();
+        } catch (error) {
+            setMessage(
+                error.response?.data?.message || "Failed to update archive status."
+            );
+        }
+    };
+    // Toggles trash status and refreshes the dashboard.
+    const handleTrash = async (noteId) => {
+        try {
+            await toggleTrash(noteId);
+            setMessage("Note trash status updated successfully!");
+            await fetchNotes();
+        } catch (error) {
+            setMessage(
+                error.response?.data?.message || "Failed to update trash status."
+            );
+        }
+    };
+
     useEffect(() => {
         fetchNotes();
     }, []);
@@ -40,6 +121,28 @@ function DashboardPage() {
         <div>
             <h1>Fundoo Notes</h1>
             <h2>My Notes</h2>
+
+            <form onSubmit={handleSubmit}>
+                <input
+                    type="text"
+                    name="title"
+                    placeholder="Note Title"
+                    value={formData.title}
+                    onChange={handleChange}
+                    required
+                />
+
+                <textarea
+                    name="description"
+                    placeholder="Note Description"
+                    value={formData.description}
+                    onChange={handleChange}
+                />
+
+                <button type="submit" disabled={creating}>
+                    {creating ? "Creating..." : "Create Note"}
+                </button>
+            </form>
 
             {message && <p>{message}</p>}
 
@@ -56,6 +159,16 @@ function DashboardPage() {
                             {note.archived && " | Archived"}
                             {note.trashed && " | Trashed"}
                         </p>
+
+                        <button onClick={() => handlePin(note.id)}>
+                            {note.pinned ? "Unpin" : "Pin"}
+                        </button>
+                        <button onClick={() => handleArchive(note.id)}>
+                            {note.archived ? "Unarchive" : "Archive"}
+                        </button>
+                        <button onClick={() => handleTrash(note.id)}>
+                            {note.trashed ? "Restore" : "Trash"}
+                        </button>
                     </div>
                 ))
             )}
