@@ -11,6 +11,8 @@ import {
 } from "../services/labelService";
 import { getCurrentUser, logoutUser } from "../services/authService";
 import { removeToken } from "../utils/token";
+import { useReminderAlarm } from "../hooks/useReminderAlarm";
+import AlarmModal from "../components/AlarmModal";
 
 /*
  * Component Name : AppLayout
@@ -30,6 +32,7 @@ function AppLayout() {
     const [sidebarOpen, setSidebarOpen] = useState(false);
     const [user, setUser] = useState(null);
     const [menuOpen, setMenuOpen] = useState(false);
+    const { activeAlarm, dismissAlarm } = useReminderAlarm();
 
     const notify = useCallback((message, type = "success") => {
         setToast({ message, type });
@@ -204,6 +207,8 @@ function AppLayout() {
                     {toast.message}
                 </div>
             )}
+
+            <AlarmModal alarm={activeAlarm} onDismiss={dismissAlarm} />
         </div>
     );
 }
