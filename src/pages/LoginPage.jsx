@@ -117,6 +117,16 @@ function LoginPage() {
                     {message && <div className="alert">{message}</div>}
 
                     <p className="auth-switch">
+                        <button
+                            type="button"
+                            className="btn-link"
+                            onClick={() => navigate("/forgot-password")}
+                        >
+                            Forgot password?
+                        </button>
+                    </p>
+
+                    <p className="auth-switch">
                         Don&apos;t have an account?{" "}
                         <button
                             type="button"

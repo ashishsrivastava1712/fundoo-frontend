@@ -9,6 +9,7 @@ import {
     getAllLabels,
     deleteLabel
 } from "../services/labelService";
+import { getCurrentUser, logoutUser } from "../services/authService";
 import { removeToken } from "../utils/token";
 
 /*
@@ -27,6 +28,8 @@ function AppLayout() {
     const [searchQuery, setSearchQuery] = useState("");
     const [toast, setToast] = useState(null);
     const [sidebarOpen, setSidebarOpen] = useState(false);
+    const [user, setUser] = useState(null);
+    const [menuOpen, setMenuOpen] = useState(false);
 
     const notify = useCallback((message, type = "success") => {
         setToast({ message, type });
@@ -89,7 +92,12 @@ function AppLayout() {
         }
     };
 
-    const handleLogout = () => {
+    const handleLogout = async () => {
+        try {
+            await logoutUser();
+        } catch {
+            // Token is cleared locally even if the server call fails.
+        }
         removeToken();
         navigate("/login", { replace: true });
     };
@@ -97,6 +105,12 @@ function AppLayout() {
     useEffect(() => {
         fetchLabels();
     }, [fetchLabels]);
+
+    useEffect(() => {
+        getCurrentUser()
+            .then(setUser)
+            .catch(() => notify("Failed to load your profile.", "error"));
+    }, [notify]);
 
     useEffect(() => {
         if (!toast) {
@@ -146,9 +160,32 @@ function AppLayout() {
                     </div>
 
                     <div className="topbar-right">
-                        <span className="avatar" title="Your account">
-                            U
-                        </span>
+                        <button
+                            type="button"
+                            className="avatar"
+                            title={user ? user.email : "Your account"}
+                            aria-label="Account menu"
+                            aria-expanded={menuOpen}
+                            onClick={() => setMenuOpen(!menuOpen)}
+                        >
+                            {(user?.firstName || "?").charAt(0).toUpperCase()}
+                        </button>
+                        {menuOpen && user && (
+                            <div className="account-menu" role="menu">
+                                <div className="account-avatar">
+                                    {user.firstName.charAt(0).toUpperCase()}
+                                </div>
+                                <strong>{user.firstName}</strong>
+                                <span>{user.email}</span>
+                                <button
+                                    type="button"
+                                    className="btn btn-block"
+                                    onClick={handleLogout}
+                                >
+                                    Logout
+                                </button>
+                            </div>
+                        )}
                     </div>
                 </header>
 

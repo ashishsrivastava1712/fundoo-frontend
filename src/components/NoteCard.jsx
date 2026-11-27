@@ -1,8 +1,11 @@
 import { useState } from "react";
 
+import ColorPicker from "./ColorPicker";
+
 /*
  * Component Name : NoteCard
- * Description    : Displays note details and manages note operations and labels.
+ * Description    : Displays a note and manages edit, colour, labels,
+ *                  reminders and lifecycle actions.
  * Author         : Ashish Srivastava
  * Date           : 26/11/2026
  */
@@ -13,6 +16,8 @@ function NoteCard({
     onPin,
     onArchive,
     onTrash,
+    onUpdate,
+    onDelete,
     onSetReminder,
     onAssignLabel,
     onRemoveLabel,
@@ -22,12 +27,40 @@ function NoteCard({
     const [reminderTime, setReminderTime] = useState("");
     const [showLabels, setShowLabels] = useState(false);
     const [showReminder, setShowReminder] = useState(false);
+    const [editing, setEditing] = useState(false);
+    const [draft, setDraft] = useState({ title: "", description: "", color: "" });
+    const [saving, setSaving] = useState(false);
 
     const assignedLabels = note.labels || [];
     const now = new Date();
     const localMin = new Date(
         now.getTime() - now.getTimezoneOffset() * 60000
     ).toISOString().slice(0, 16);
+
+    const startEditing = () => {
+        if (note.trashed || !onUpdate) {
+            return;
+        }
+        setDraft({
+            title: note.title || "",
+            description: note.description || "",
+            color: note.color || ""
+        });
+        setEditing(true);
+    };
+
+    const handleSave = async () => {
+        if (!draft.title.trim()) {
+            onNotify("Title cannot be empty.", "error");
+            return;
+        }
+        setSaving(true);
+        const ok = await onUpdate(note.id, draft);
+        setSaving(false);
+        if (ok !== false) {
+            setEditing(false);
+        }
+    };
 
     const handleReminder = () => {
         if (!reminderTime) {
@@ -45,9 +78,7 @@ function NoteCard({
     };
 
     const handleLabelChange = (labelId) => {
-        const isAssigned = assignedLabels.some(
-            (label) => label.id === labelId
-        );
+        const isAssigned = assignedLabels.some((label) => label.id === labelId);
 
         if (isAssigned) {
             onRemoveLabel(labelId, note.id);
@@ -56,16 +87,81 @@ function NoteCard({
         }
     };
 
+    const cardStyle = (editing ? draft.color : note.color)
+        ? { background: editing ? draft.color : note.color }
+        : undefined;
+
+    if (editing) {
+        return (
+            <article className="note-card editing" style={cardStyle}>
+                <input
+                    className="input"
+                    value={draft.title}
+                    onChange={(e) => setDraft({ ...draft, title: e.target.value })}
+                    aria-label="Edit note title"
+                    maxLength={255}
+                    autoFocus
+                />
+                <textarea
+                    className="input"
+                    value={draft.description}
+                    onChange={(e) => setDraft({ ...draft, description: e.target.value })}
+                    aria-label="Edit note description"
+                    rows={4}
+                />
+                <ColorPicker
+                    value={draft.color}
+                    onChange={(color) => setDraft({ ...draft, color })}
+                />
+                <div className="edit-actions">
+                    <button
+                        type="button"
+                        className="btn"
+                        onClick={() => setEditing(false)}
+                        disabled={saving}
+                    >
+                        Cancel
+                    </button>
+                    <button
+                        type="button"
+                        className="btn btn-primary"
+                        onClick={handleSave}
+                        disabled={saving}
+                    >
+                        {saving ? "Saving..." : "Save"}
+                    </button>
+                </div>
+            </article>
+        );
+    }
+
     return (
-        <article className={`note-card ${note.pinned ? "pinned" : ""}`}>
-            <div className="note-card-top">
-                <h3>{note.title}</h3>
-                {note.pinned && (
-                    <span className="pin-badge" title="Pinned note">📌</span>
-                )}
+        <article
+            className={`note-card ${note.pinned ? "pinned" : ""}`}
+            style={cardStyle}
+        >
+            <div
+                className={`note-body ${note.trashed ? "" : "editable"}`}
+                onClick={startEditing}
+                title={note.trashed ? undefined : "Click to edit"}
+            >
+                <div className="note-card-top">
+                    <h3>{note.title}</h3>
+                    {note.pinned && (
+                        <span className="pin-badge" title="Pinned note">📌</span>
+                    )}
+                </div>
+
+                <p className="note-description">{note.description}</p>
             </div>
 
-            <p className="note-description">{note.description}</p>
+            {note.reminderTime && (
+                <div className="status-row">
+                    <span className="status-badge reminder">
+                        ⏰ {new Date(note.reminderTime).toLocaleString()}
+                    </span>
+                </div>
+            )}
 
             {assignedLabels.length > 0 && (
                 <div className="chip-row">
@@ -142,50 +238,90 @@ function NoteCard({
             )}
 
             <div className="note-actions">
-                <button
-                    type="button"
-                    className="action-btn"
-                    onClick={() => onPin(note.id)}
-                >
-                    <span className="emoji">📌</span>
-                    {note.pinned ? "Unpin" : "Pin"}
-                </button>
+                {note.trashed ? (
+                    <>
+                        <button
+                            type="button"
+                            className="action-btn"
+                            onClick={() => onTrash(note.id)}
+                        >
+                            <span className="emoji">♻️</span>
+                            Restore
+                        </button>
+                        {onDelete && (
+                            <button
+                                type="button"
+                                className="action-btn danger"
+                                onClick={() => {
+                                    if (window.confirm("Delete this note forever? This cannot be undone.")) {
+                                        onDelete(note.id);
+                                    }
+                                }}
+                            >
+                                <span className="emoji">❌</span>
+                                Delete forever
+                            </button>
+                        )}
+                    </>
+                ) : (
+                    <>
+                        <button
+                            type="button"
+                            className="action-btn"
+                            onClick={() => onPin(note.id)}
+                        >
+                            <span className="emoji">📌</span>
+                            {note.pinned ? "Unpin" : "Pin"}
+                        </button>
 
-                <button
-                    type="button"
-                    className="action-btn"
-                    onClick={() => onArchive(note.id)}
-                >
-                    <span className="emoji">📦</span>
-                    {note.archived ? "Unarchive" : "Archive"}
-                </button>
+                        <button
+                            type="button"
+                            className="action-btn"
+                            onClick={() => onArchive(note.id)}
+                        >
+                            <span className="emoji">📦</span>
+                            {note.archived ? "Unarchive" : "Archive"}
+                        </button>
 
-                <button
-                    type="button"
-                    className="action-btn danger"
-                    onClick={() => onTrash(note.id)}
-                >
-                    <span className="emoji">🗑️</span>
-                    {note.trashed ? "Restore" : "Trash"}
-                </button>
+                        <button
+                            type="button"
+                            className="action-btn danger"
+                            onClick={() => onTrash(note.id)}
+                        >
+                            <span className="emoji">🗑️</span>
+                            Trash
+                        </button>
 
-                <button
-                    type="button"
-                    className="action-btn"
-                    onClick={() => setShowLabels(!showLabels)}
-                >
-                    <span className="emoji">🏷️</span>
-                    Labels
-                </button>
+                        {onUpdate && (
+                            <button
+                                type="button"
+                                className="action-btn"
+                                onClick={startEditing}
+                            >
+                                <span className="emoji">✏️</span>
+                                Edit
+                            </button>
+                        )}
 
-                <button
-                    type="button"
-                    className="action-btn"
-                    onClick={() => setShowReminder(!showReminder)}
-                >
-                    <span className="emoji">⏰</span>
-                    Remind
-                </button>
+                        <button
+                            type="button"
+                            className="action-btn"
+                            onClick={() => setShowLabels(!showLabels)}
+                        >
+                            <span className="emoji">🏷️</span>
+                            Labels
+                        </button>
+
+                        <button
+                            type="button"
+                            className="action-btn"
+                            onClick={() => setShowReminder(!showReminder)}
+                        >
+                            <span className="emoji">⏰</span>
+                            Remind
+                        </button>
+                    </>
+                )}
             </div>
         </article>
     );

@@ -8,7 +8,8 @@ import {
     getAllNotes,
     togglePin,
     toggleArchive,
-    toggleTrash
+    toggleTrash,
+    updateNote
 } from "../services/noteService";
 import {
     assignLabelToNote,
@@ -121,6 +122,17 @@ function ArchivePage() {
                                 "Note moved to trash.",
                                 "Failed to move note to trash."
                             )}
+                            onUpdate={async (id, data) => {
+                                try {
+                                    await updateNote(id, data);
+                                    notify("Note updated successfully!");
+                                    await fetchNotes();
+                                    return true;
+                                } catch (error) {
+                                    notify(error.response?.data?.message || "Failed to update note.", "error");
+                                    return false;
+                                }
+                            }}
                             onSetReminder={(id, time) => runAction(
                                 () => createReminder({ noteId: id, reminderTime: time }),
                                 "Reminder scheduled successfully!",

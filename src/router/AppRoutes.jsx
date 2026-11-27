@@ -2,6 +2,7 @@ import { Routes, Route, Navigate } from "react-router-dom";
 
 import RegisterPage from "../pages/RegisterPage";
 import LoginPage from "../pages/LoginPage";
+import ForgotPasswordPage from "../pages/ForgotPasswordPage";
 import DashboardPage from "../pages/DashboardPage";
 import ReminderPage from "../pages/ReminderPage";
 import ArchivePage from "../pages/ArchivePage";
@@ -24,6 +25,7 @@ function AppRoutes() {
             {/* Public Routes */}
             <Route path="/register" element={<RegisterPage />} />
             <Route path="/login" element={<LoginPage />} />
+            <Route path="/forgot-password" element={<ForgotPasswordPage />} />
 
             {/* Protected Routes with persistent sidebar */}
             <Route element={<ProtectedRoute />}>

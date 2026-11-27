@@ -2,11 +2,13 @@ import { useCallback, useEffect, useState } from "react";
 import { useOutletContext } from "react-router-dom";
 
 import NoteCard from "../components/NoteCard";
+import ColorPicker from "../components/ColorPicker";
 
 import { createReminder } from "../services/reminderService";
 import {
     getAllNotes,
     createNote,
+    updateNote,
     togglePin,
     toggleArchive,
     toggleTrash
@@ -33,7 +35,7 @@ function DashboardPage() {
     } = useOutletContext() || {};
 
     const [notes, setNotes] = useState([]);
-    const [formData, setFormData] = useState({ title: "", description: "" });
+    const [formData, setFormData] = useState({ title: "", description: "", color: "" });
     const [loading, setLoading] = useState(true);
     const [creating, setCreating] = useState(false);
     const [filter, setFilter] = useState("all");
@@ -69,7 +71,7 @@ function DashboardPage() {
 
         try {
             await createNote(formData);
-            setFormData({ title: "", description: "" });
+            setFormData({ title: "", description: "", color: "" });
             notify("Note created successfully!");
             await fetchNotes();
         } catch (error) {
@@ -112,6 +114,18 @@ function DashboardPage() {
         "Note moved to trash.",
         "Failed to move note to trash."
     );
+
+    const handleUpdate = async (noteId, data) => {
+        try {
+            await updateNote(noteId, data);
+            notify("Note updated successfully!");
+            await fetchNotes();
+            return true;
+        } catch (error) {
+            notify(error.response?.data?.message || "Failed to update note.", "error");
+            return false;
+        }
+    };
 
     const handleSetReminder = (noteId, reminderTime) => runAction(
         () => createReminder({ noteId, reminderTime }),
@@ -184,7 +198,11 @@ function DashboardPage() {
                 </span>
             </div>
 
-            <form className="composer" onSubmit={handleSubmit}>
+            <form
+                className="composer"
+                onSubmit={handleSubmit}
+                style={formData.color ? { background: formData.color } : undefined}
+            >
                 <input
                     className="input"
                     type="text"
@@ -202,6 +220,10 @@ function DashboardPage() {
                     value={formData.description}
                     onChange={handleChange}
                     aria-label="Note description"
+                />
+                <ColorPicker
+                    value={formData.color}
+                    onChange={(color) => setFormData({ ...formData, color })}
                 />
                 <div className="composer-footer">
                     <span>Notes are saved to your account</span>
@@ -259,6 +281,7 @@ function DashboardPage() {
                             onPin={handlePin}
                             onArchive={handleArchive}
                             onTrash={handleTrash}
+                            onUpdate={handleUpdate}
                             onSetReminder={handleSetReminder}
                             onAssignLabel={handleAssignLabel}
                             onRemoveLabel={handleRemoveLabel}

@@ -8,7 +8,8 @@ import {
     getAllNotes,
     togglePin,
     toggleArchive,
-    toggleTrash
+    toggleTrash,
+    deleteNotePermanently
 } from "../services/noteService";
 import {
     assignLabelToNote,
@@ -85,7 +86,7 @@ function TrashPage() {
             <div className="page-head">
                 <div>
                     <h1>Trash</h1>
-                    <p>Restore anything you deleted by mistake.</p>
+                    <p>Restore notes or delete them forever.</p>
                 </div>
                 <span className="count-pill">
                     {trashedNotes.length}{" "}
@@ -120,6 +121,11 @@ function TrashPage() {
                                 () => toggleTrash(id),
                                 "Note restored from trash.",
                                 "Failed to restore note."
+                            )}
+                            onDelete={(id) => runAction(
+                                () => deleteNotePermanently(id),
+                                "Note deleted permanently.",
+                                "Failed to delete note."
                             )}
                             onSetReminder={(id, time) => runAction(
                                 () => createReminder({ noteId: id, reminderTime: time }),
