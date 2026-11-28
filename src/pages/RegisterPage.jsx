@@ -19,6 +19,7 @@ function RegisterPage() {
     });
 
     const [message, setMessage] = useState("");
+    const [successMessage, setSuccessMessage] = useState("");
     const [loading, setLoading] = useState(false);
 
     const handleChange = (e) => {
@@ -32,10 +33,13 @@ function RegisterPage() {
         e.preventDefault();
         setLoading(true);
         setMessage("");
+        setSuccessMessage("");
 
         try {
             await registerUser(formData);
-            navigate("/login", { replace: true });
+            setSuccessMessage(
+                "Registration successful! We have sent a verification link to your email. Please check your inbox and click the link to verify your account."
+            );
         } catch (error) {
             setMessage(
                 error.response?.data?.message ||
@@ -130,6 +134,12 @@ function RegisterPage() {
                             {loading ? "Creating account..." : "Create Account"}
                         </button>
                     </form>
+
+                    {successMessage && (
+                        <div className="alert alert-success" style={{ backgroundColor: "#f0fdf4", color: "#166534", border: "1px solid #bbf7d0", padding: "12px", borderRadius: "8px", marginTop: "16px", lineHeight: "1.5" }}>
+                            {successMessage}
+                        </div>
+                    )}
 
                     {message && <div className="alert">{message}</div>}
 

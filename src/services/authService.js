@@ -43,3 +43,9 @@ export const resetPassword = async (data) => {
     const response = await apiClient.post("/api/users/reset-password", data);
     return response.data;
 };
+
+// Verifies email address via token link.
+export const verifyEmail = async (token) => {
+    const response = await apiClient.get(`/api/users/verify-email?token=${encodeURIComponent(token)}`);
+    return response.data;
+};
