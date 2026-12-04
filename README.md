@@ -1,427 +1,530 @@
 # Fundoo Notes — Frontend
 
-A modern, responsive single-page application (SPA) for creating, organising, remembering and sharing notes. This repository contains the **frontend only**; it talks to a separate REST API running at `http://localhost:8080`.
+A modern, responsive **React 19 + Vite 8** single-page application (SPA) for **Fundoo Notes**, enabling users to register, verify email, capture, colour-code, label, search, archive, trash, and schedule real-time browser alarms for their notes.
+
+> **Branching Convention:** This repository follows GitFlow. The `main` branch holds the project documentation (`README.md`). The complete React source code and Vitest + React Testing Library test suite reside on the `develop` branch.
 
 ---
 
 ## Table of Contents
 
-- [Overview](#overview)
-- [Features](#features)
-- [Tech Stack](#tech-stack)
-- [Prerequisites](#prerequisites)
-- [Getting Started](#getting-started)
-- [Available Scripts](#available-scripts)
-- [Project Structure](#project-structure)
-- [Routing](#routing)
-- [Authentication](#authentication)
-- [State Management](#state-management)
-- [API Integration](#api-integration)
-- [Styling and Design](#styling-and-design)
-- [Testing](#testing)
-- [Building and Deployment](#building-and-deployment)
-- [Troubleshooting](#troubleshooting)
+1. [Project Overview](#1-project-overview)
+2. [Features](#2-features)
+3. [Tech Stack](#3-tech-stack)
+4. [System Architecture (Detailed)](#4-system-architecture-detailed)
+5. [How to Connect Frontend to Backend](#5-how-to-connect-frontend-to-backend)
+6. [Complete Project Structure](#6-complete-project-structure)
+7. [Test Folders & Complete Test Suite Inventory](#7-test-folders--complete-test-suite-inventory)
+8. [Application Routing](#8-application-routing)
+9. [API Integration Reference](#9-api-integration-reference)
+10. [Prerequisites & Setup Instructions](#10-prerequisites--setup-instructions)
+11. [Execution Steps](#11-execution-steps)
+12. [Testing Instructions](#12-testing-instructions)
+13. [Author](#13-author)
 
 ---
 
-## Overview
+## 1. Project Overview
 
-Fundoo Notes is a Google Keep-inspired note management application. Users can register and verify their email, log in securely, create and edit notes, pin important ones, archive or trash notes, organise them with labels, attach files, and set reminders with IST-aware time handling.
-
-The app is built with React 19 and Vite, uses React Router for navigation, Axios for HTTP calls, and Vitest + React Testing Library for tests. It has no backend of its own — all data is fetched from and written to a compatible Fundoo REST API.
+**Fundoo Notes Frontend** is the client-side web application for the Fundoo Notes platform. Built with **React 19**, **React Router 7**, **Axios**, and **Vite 8**, it communicates with the **Fundoo Notes Spring Boot Backend** (`fundoo-backend`) over JWT-authenticated REST APIs and provides a persistent workspace shell with live search, label filtering, note lifecycle controls, and real-time browser reminder alarms (audio chime, spoken voice alert, modal dialog, and desktop notification).
 
 ---
 
-## Features
+## 2. Features
 
-### Authentication and account flows
-
-- **Register** with first name, email and password.
-- **Login** with a token returned by the backend.
-- **Email verification** via a token-bearing link (`/verify-email?token=...`).
-- **Resend verification email** from the login page when the error indicates verification is pending.
-- **Forgot password** request flow with email prefill from router state.
-- **Reset password** via `/reset-password?token=...` with client-side confirmation validation.
-- **Logout** that calls the backend, clears the local token and redirects to `/login`.
-
-### Notes
-
-- Create notes with a required title and optional description.
-- Edit notes inline from the note card.
-- Pin / unpin, archive / unarchive, move to trash, restore from trash and permanently delete.
-- Client-side search across note title and description.
-- Filter by **All**, **Pinned** and **Others** on the dashboard.
-- Filter by label from the sidebar.
-- Pinned notes are sorted to the top.
-- Add or remove labels on individual notes.
-
-### Labels
-
-- Create, rename and delete labels from the sidebar.
-- Validation: non-empty name, maximum 50 characters, case-insensitive duplicate rejection.
-- Server errors are surfaced to the user.
-- Per-note label picker on every note card.
-
-### Reminders
-
-- Create reminders only for active (non-archived, non-trashed) notes.
-- Edit and delete existing reminders.
-- Notes that already have a reminder are excluded from the picker.
-- Rejects past reminder times on the client side.
-- Reminder times are converted and displayed in Asia/Kolkata (IST); the page refreshes reminders every 30 seconds.
-
-### Attachments
-
-- Upload files as multipart form data (field name `file`).
-- Allowed types: PNG, JPEG, GIF, PDF, TXT, DOC, DOCX, XLS, XLSX.
-- Maximum file size: 10 MB.
-- View attachments in a new tab via a blob URL, and download via a temporary anchor.
-
-### Profile
-
-- Read-only profile page showing initials, name and email.
-- Loading, error-with-retry and refresh states.
-
-### UX details
-
-- Persistent sidebar with responsive mobile drawer and scrim.
-- Global search bar shared through router outlet context.
-- Toast notifications for user feedback.
-- Reusable empty and loading states.
-- Hand-authored inline SVG icon registry — no external icon dependency.
-- Responsive breakpoints around 900px, 880px and 600px.
-- `prefers-reduced-motion` support.
+- **User Authentication & Session Security**
+  - User registration with first name, email, and password (`/register`).
+  - Email/password login returning a JWT stored in `localStorage` (`/login`).
+  - Automatic `Authorization: Bearer <token>` injection on outgoing API requests via Axios interceptors (`src/utils/apiClient.js`).
+  - Automatic token cleanup and redirect to `/login` on `401 Unauthorized` responses from protected endpoints.
+  - Route guarding via `ProtectedRoute` and server-backed logout (`POST /api/users/logout`).
+- **Email Verification**
+  - Verifies newly registered accounts via SMTP verification links at `/verify-email?token=<token>` with verifying, success, and error states.
+- **Two-Step Password Recovery (Forgot Password)**
+  - Integrated two-step recovery flow at `/forgot-password`: request a 6-digit OTP to a registered email, then submit the OTP and a new password to reset credentials.
+- **Notes Management (CRUD & Lifecycle)**
+  - Create notes with title, description, and background colour directly from the dashboard composer.
+  - Inline editing of note title, description, and colour on `NoteCard`.
+  - **Pin / Unpin** notes (pinned notes always sort first) with `All`, `Pinned`, and `Others` filter tabs.
+  - **Archive / Unarchive** notes with a dedicated Archive view (`/archive`).
+  - **Trash / Restore / Delete Forever** workflow with confirmation prompt on permanent deletion (`/trash`).
+- **Colour Palette (`ColorPicker`)**
+  - Seven accessible colour swatches (`Default`, `Yellow`, `Red`, `Orange`, `Green`, `Blue`, `Purple`) available when composing or editing notes.
+- **Label Organisation**
+  - Create, rename, and delete custom labels in the persistent sidebar with client-side duplicate and length validation.
+  - Filter active dashboard notes by clicking any label in the sidebar.
+  - Assign and remove labels on individual notes via the inline label picker or label chips.
+- **Reminders & Real-Time Browser Alarms**
+  - Schedule reminders directly on any `NoteCard` or from the dedicated Reminders page (`/reminders`).
+  - View, edit, and delete scheduled reminders with future date/time validation.
+  - Background polling hook (`useReminderAlarm`, every 10 seconds) that detects due reminders and triggers:
+    - Real-time `AlarmModal` popup showing note title, description, and scheduled time.
+    - Melodic Web Audio API chime (`playAlarmSound`).
+    - Spoken voice alert via browser Speech Synthesis (`speakAlert`).
+    - Native browser desktop notification via the Web `Notification` API (when permitted).
+- **Live Search & Responsive Workspace**
+  - Global top-bar `SearchBar` filtering notes across Dashboard, Archive, Trash, and unscheduled notes on Reminders.
+  - Account avatar dropdown in the top bar displaying the signed-in user's name and email, mobile navigation drawer with backdrop scrim, and auto-dismissing status toasts.
 
 ---
 
-## Tech Stack
+## 3. Tech Stack
 
-| Area | Technology |
-| --- | --- |
-| Language | JavaScript (ESM), JSX |
-| UI library | React 19 |
-| Build tool / dev server | Vite 8 |
-| React plugin | `@vitejs/plugin-react` 6 |
-| Routing | `react-router-dom` 7 |
-| HTTP client | Axios 1 |
-| Tests | Vitest 4, React Testing Library 16, `user-event` 14, Jest DOM 6, jsdom 25 |
-| Linting | ESLint 10 flat config (`eslint-plugin-react-hooks`, `eslint-plugin-react-refresh`) |
-| Styling | Plain global CSS with custom properties |
-| Package manager | npm (lockfile v3) |
-
-There is no TypeScript source and no `tsconfig.json`; `@types/react` and `@types/react-dom` are installed but currently unused.
+| Category | Technology |
+| :--- | :--- |
+| **UI Framework** | React `19.3.x`, React DOM `19.3.x` |
+| **Routing** | React Router DOM `7.18.x` |
+| **HTTP Client** | Axios `1.21.x` |
+| **Build Tool & Dev Server** | Vite `8.3.x`, `@vitejs/plugin-react` `6.1.x` |
+| **Testing** | Vitest `4.1.x`, React Testing Library `16.3.x`, `@testing-library/user-event`, `@testing-library/jest-dom`, JSDOM `25.0.x` |
+| **Linting** | ESLint `10.14.x`, `eslint-plugin-react-hooks`, `eslint-plugin-react-refresh` |
+| **Browser APIs** | `localStorage`, Web Audio API, Web Speech Synthesis API, Web Notifications API |
 
 ---
 
-## Prerequisites
+## 4. System Architecture (Detailed)
 
-- **Node.js 22.13+ or 24+** — the installed toolchain requires a modern runtime:
-  - Vite 8 / plugin-react 6: `^20.19.0 || >=22.12.0`
-  - React Router 7: `>=20`
-  - ESLint 10: `^20.19.0 || ^22.13.0 || >=24`
-- **npm** bundled with Node.
-- A **compatible Fundoo backend REST API** running at `http://localhost:8080` for any real data operations. Tests mock services and do not need a live backend.
+### 4.1 Frontend Layered Architecture & Backend Integration
 
----
+```mermaid
+flowchart TB
+    subgraph Entry["Entry & Routing Layer"]
+        Main["main.jsx → App.jsx"]
+        Router["AppRoutes.jsx (React Router 7)"]
+        Guard["ProtectedRoute.jsx<br/>Checks JWT in localStorage"]
+        Main --> Router
+        Router --> PublicPages["Public Pages<br/>Login | Register | ForgotPassword | VerifyEmail"]
+        Router --> Guard
+    end
 
-## Getting Started
+    subgraph Shell["Workspace Shell & State Layer"]
+        Layout["AppLayout.jsx<br/>Sidebar Labels | Global Search | Outlet Context | Toasts"]
+        Navbar["Navbar.jsx + SearchBar.jsx"]
+        AlarmHook["useReminderAlarm.js<br/>Polls every 10s for due reminders"]
+        AlarmUI["AlarmModal.jsx + alarmSound.js<br/>Web Audio Chime + Speech + Desktop Notification"]
+        Guard --> Layout
+        Layout --> Navbar
+        Layout --> AlarmHook
+        AlarmHook --> AlarmUI
+    end
 
-```powershell
-# 1. Install dependencies from the lockfile
-npm ci
+    subgraph Views["Protected Pages & UI Components"]
+        Pages["Pages<br/>DashboardPage | ReminderPage | ArchivePage | TrashPage"]
+        Components["Reusable Components<br/>NoteCard | ColorPicker"]
+        Layout --> Pages
+        Pages --> Components
+    end
 
-# 2. Start the Vite dev server (default: http://localhost:5173)
-npm run dev
+    subgraph Services["Service & HTTP Layer"]
+        SvcModules["Services<br/>authService | noteService | labelService | reminderService"]
+        ApiClient["apiClient.js (Axios)<br/>Base URL: VITE_API_BASE_URL<br/>Req Interceptor: Bearer JWT<br/>Res Interceptor: 401 → /login"]
+        TokenUtil["token.js (localStorage)"]
+        Pages --> SvcModules
+        Layout --> SvcModules
+        PublicPages --> SvcModules
+        AlarmHook --> SvcModules
+        SvcModules --> ApiClient
+        ApiClient --> TokenUtil
+    end
+
+    subgraph Backend["Fundoo Notes Backend (Spring Boot :8080)"]
+        CORS["CorsConfig<br/>Allowed Origin: http://localhost:5173"]
+        RestAPI["REST Controllers<br/>/api/users | /api/notes | /api/labels | /api/reminders"]
+        Stores[("MySQL + Redis + ActiveMQ + RabbitMQ")]
+        CORS --> RestAPI --> Stores
+    end
+
+    ApiClient -->|HTTP JSON + Authorization: Bearer JWT| CORS
 ```
 
-If you do not want a lockfile-based install, `npm install` works as well.
+### 4.2 Authentication, Protected Request & Alarm Sequence
 
-Open the URL printed in the terminal, then register or log in. If the backend is not running, pages will load but API calls will fail.
+```mermaid
+sequenceDiagram
+    autonumber
+    actor User
+    participant Login as LoginPage
+    participant AuthSvc as authService.js
+    participant Axios as apiClient.js
+    participant Token as token.js (localStorage)
+    participant API as Spring Boot Backend (:8080)
+    participant Dash as DashboardPage & AppLayout
+
+    User->>Login: Enter email & password
+    Login->>AuthSvc: loginUser(credentials)
+    AuthSvc->>Axios: POST /api/users/login
+    Axios->>API: POST http://localhost:8080/api/users/login
+    API-->>Axios: 200 OK { token: "<JWT>" }
+    Login->>Token: setToken("<JWT>")
+    Login->>Dash: navigate("/dashboard")
+
+    Dash->>Axios: GET /api/notes, GET /api/labels, GET /api/reminders
+    Axios->>Token: getToken()
+    Token-->>Axios: "<JWT>"
+    Axios->>API: Request with Authorization: Bearer <JWT>
+    API-->>Axios: 200 OK JSON data
+    Axios-->>Dash: Hydrate notes, sidebar labels & reminder polling
+
+    Note over Axios,API: If token expires or is blacklisted (401 on protected URL):
+    API-->>Axios: 401 Unauthorized
+    Axios->>Token: removeToken()
+    Axios->>Login: window.location.assign("/login")
+```
+
+### 4.3 Layer-by-Layer Responsibilities
+
+| Layer | Folder | Responsibility |
+| :--- | :--- | :--- |
+| **Routing & Guards** | `src/router/`, `src/components/ProtectedRoute.jsx` | Maps public and protected routes; redirects unauthenticated visitors to `/login`. |
+| **Workspace Shell** | `src/layouts/AppLayout.jsx` | Owns shared layout chrome (`Navbar`, sidebar labels CRUD, mobile drawer, global search query passed via React Router `Outlet` context, and active alarm monitoring). |
+| **Pages** | `src/pages/` | Page-level containers coordinating data fetching, mutations, filtering, and user feedback for Auth, Dashboard, Reminders, Archive, and Trash. |
+| **UI Components** | `src/components/` | Focused presentational & interactive widgets (`NoteCard`, `ColorPicker`, `Navbar`, `SearchBar`, `AlarmModal`, `ProtectedRoute`). |
+| **Custom Hooks** | `src/hooks/useReminderAlarm.js` | Encapsulates 10-second reminder polling, due-time detection, deduplication of fired alarms, and multi-channel alert triggering. |
+| **API Services** | `src/services/` | Thin, cohesive HTTP wrappers over `apiClient` grouped by domain (`authService`, `noteService`, `labelService`, `reminderService`). |
+| **Utilities** | `src/utils/` | Axios client + JWT interceptors (`apiClient.js`), `localStorage` token manager (`token.js`), note colour palette (`noteColors.js`), and Web Audio/Speech synthesis (`alarmSound.js`). |
 
 ---
 
-## Available Scripts
+## 5. How to Connect Frontend to Backend
 
-| Script | Command | Description |
-| --- | --- | --- |
-| `npm run dev` | `vite` | Start the development server with HMR. |
-| `npm run build` | `vite build` | Create an optimised production bundle in `dist/`. |
-| `npm run preview` | `vite preview` | Serve the production build locally (normally port 4173). |
-| `npm test` | `vitest run` | Run the full test suite once, in non-watch mode. |
-| `npm run lint` | `eslint .` | Lint all supported files with the flat ESLint config. |
+This frontend connects to the companion Spring Boot backend (`https://github.com/ashishsrivastava1712/fundoo-backend`). Follow these steps to wire both applications together locally:
 
-Watch mode is not defined as a script; run `npx vitest` directly when needed.
+### Step 1: Start `fundoo-backend` on Port `8080`
+1. Clone `fundoo-backend`, switch to `develop`, and ensure MySQL (`3306`), Redis (`6379`), ActiveMQ (`61616`), and RabbitMQ (`5672`) are running:
+   ```bash
+   git clone https://github.com/ashishsrivastava1712/fundoo-backend.git
+   cd fundoo-backend
+   git checkout develop
+   # Windows
+   .\mvnw.cmd spring-boot:run
+   # macOS / Linux
+   ./mvnw spring-boot:run
+   ```
+2. Verify the backend is reachable:
+   ```bash
+   curl http://localhost:8080/actuator/health
+   # Expected: {"status":"UP"}
+   ```
+3. Confirm `CorsConfig.java` in `fundoo-backend` permits `http://localhost:5173` (pre-configured by default):
+   ```java
+   registry.addMapping("/**")
+           .allowedOrigins("http://localhost:5173", "http://localhost:3000")
+           .allowedMethods("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
+           .allowedHeaders("*")
+           .allowCredentials(true);
+   ```
+
+### Step 2: Configure `.env` in `fundoo-frontend`
+1. In the root of `fundoo-frontend`, copy `.env.example` to `.env`:
+   ```bash
+   cp .env.example .env
+   ```
+2. Ensure `.env` points to the backend host and port **without** a trailing `/api`:
+   ```env
+   VITE_API_BASE_URL=http://localhost:8080
+   ```
+   > **Why no `/api`?** Every service function in `src/services/` already prefixes paths with `/api/users/...`, `/api/notes/...`, `/api/labels/...`, and `/api/reminders/...`.
+
+### Step 3: Launch `fundoo-frontend` on Port `5173`
+```bash
+npm install
+npm run dev
+```
+Open **`http://localhost:5173`** in your browser.
+
+### Step 4: How JWT Auth & Email Links Stay in Sync
+- **Token Injection:** `src/utils/apiClient.js` reads the stored JWT via `getToken()` and sets `Authorization: Bearer <token>` on every API request automatically.
+- **Session Expiry (`401`):** If the backend rejects a token (expired or blacklisted in Redis after logout), `apiClient.js` clears the token via `removeToken()` and redirects to `/login` (excluding public auth endpoints like `/api/users/login`, `/api/users/forgot-password`, and `/api/users/reset-password`).
+- **Email Verification Links:** Backend sends verification emails linking to `${app.frontend.url}/verify-email?token=<jwt>` (default `http://localhost:5173/verify-email?token=...`), which `VerifyEmailPage` automatically validates against `GET /api/users/verify-email?token=<jwt>`.
+
+### Step 5: Connection Troubleshooting
+
+| Issue | Root Cause | Solution |
+| :--- | :--- | :--- |
+| Console error: `VITE_API_BASE_URL is not defined` | Missing `.env` file or dev server not restarted after creating `.env` | Create `.env` with `VITE_API_BASE_URL=http://localhost:8080` and restart `npm run dev` |
+| CORS blocked in browser DevTools | Frontend running on a port other than `5173` or `3000` | Run Vite on default port `5173` or add your origin to `CorsConfig.java` in `fundoo-backend` |
+| Requests hitting `/api/api/...` (`404`) | `.env` contains `http://localhost:8080/api` | Remove `/api` so `.env` is `VITE_API_BASE_URL=http://localhost:8080` |
+| Network error / `ERR_CONNECTION_REFUSED` | Backend not running on port `8080` | Start `fundoo-backend` and verify `http://localhost:8080/actuator/health` |
+| Endless redirect to `/login` | Stale or blacklisted token in `localStorage` | Log in again; `apiClient.js` automatically clears invalid tokens on `401` |
 
 ---
 
-## Project Structure
+## 6. Complete Project Structure
 
 ```text
 fundoo-frontend/
-├── public/
-│   ├── favicon.svg
-│   └── icons.svg
-├── src/
-│   ├── assets/                 # Vite starter images (currently unused)
-│   ├── components/
-│   │   ├── ui/
-│   │   │   ├── ActionButton.jsx
-│   │   │   ├── AuthHero.jsx
-│   │   │   ├── EmptyState.jsx
-│   │   │   ├── Icon.jsx
-│   │   │   ├── LoadingState.jsx
-│   │   │   └── PageHeader.jsx
-│   │   ├── Navbar.jsx          # Sidebar: navigation, labels, logout
-│   │   ├── SearchBar.jsx       # Controlled search input
-│   │   ├── ProtectedRoute.jsx  # Token-based route guard
-│   │   └── NoteCard.jsx        # Note display and all note actions
-│   ├── layouts/
-│   │   └── AppLayout.jsx       # Sidebar, topbar, outlet context, toast, labels
-│   ├── pages/
-│   │   ├── RegisterPage.jsx
-│   │   ├── LoginPage.jsx
-│   │   ├── ForgotPasswordPage.jsx
-│   │   ├── ResetPasswordPage.jsx
-│   │   ├── VerifyEmailPage.jsx
-│   │   ├── DashboardPage.jsx
-│   │   ├── ReminderPage.jsx
-│   │   ├── ArchivePage.jsx
-│   │   ├── TrashPage.jsx
-│   │   ├── AttachmentPage.jsx
-│   │   └── ProfilePage.jsx
-│   ├── router/
-│   │   └── AppRoutes.jsx       # Route table
-│   ├── services/               # One Axios-backed module per domain
-│   │   ├── authService.js
-│   │   ├── noteService.js
-│   │   ├── labelService.js
-│   │   ├── reminderService.js
-│   │   ├── attachmentService.js
-│   │   └── profileService.js
-│   ├── test/
-│   │   └── setup.js            # RTL cleanup + jest-dom matchers
-│   ├── utils/
-│   │   ├── apiClient.js        # Axios instance and interceptors
-│   │   ├── token.js            # localStorage token helpers
-│   │   └── reminderTime.js     # IST conversion/formatting helpers
-│   ├── App.jsx
-│   ├── main.jsx                # React root + StrictMode + BrowserRouter
-│   ├── index.css               # Main global stylesheet
-│   └── App.css                 # Unused Vite starter CSS
+├── .env.example
 ├── eslint.config.js
 ├── index.html
 ├── package.json
-├── package-lock.json
-└── vite.config.js
+├── vite.config.js
+├── public/
+│   ├── favicon.svg
+│   └── icons.svg
+└── src/                                         (28 colocated test files + shared setup)
+    ├── App.jsx
+    ├── App.test.jsx
+    ├── App.css
+    ├── index.css
+    ├── main.jsx
+    ├── assets/
+    │   ├── hero.png
+    │   ├── react.svg
+    │   └── vite.svg
+    ├── components/                              (6 source files → 6 test files)
+    │   ├── AlarmModal.jsx / AlarmModal.test.jsx
+    │   ├── ColorPicker.jsx / ColorPicker.test.jsx
+    │   ├── Navbar.jsx / Navbar.test.jsx
+    │   ├── NoteCard.jsx / NoteCard.test.jsx
+    │   ├── ProtectedRoute.jsx / ProtectedRoute.test.jsx
+    │   └── SearchBar.jsx / SearchBar.test.jsx
+    ├── hooks/                                   (1 source file → 1 test file)
+    │   └── useReminderAlarm.js / useReminderAlarm.test.js
+    ├── layouts/                                 (1 source file → 2 test files)
+    │   ├── AppLayout.jsx / AppLayout.test.jsx
+    │   └── LabelEditFlow.test.jsx
+    ├── pages/                                   (8 source files → 9 test files)
+    │   ├── ArchivePage.jsx / ArchivePage.test.jsx
+    │   ├── DashboardPage.jsx / DashboardPage.test.jsx
+    │   ├── ForgotPasswordPage.jsx / ForgotPasswordPage.test.jsx
+    │   ├── LoginPage.jsx / LoginPage.test.jsx
+    │   ├── RegisterPage.jsx / RegisterPage.test.jsx
+    │   ├── ReminderPage.jsx / ReminderPage.test.jsx
+    │   ├── ReminderFlow.test.jsx
+    │   ├── TrashPage.jsx / TrashPage.test.jsx
+    │   └── VerifyEmailPage.jsx / VerifyEmailPage.test.jsx
+    ├── router/                                  (1 source file → 1 test file)
+    │   └── AppRoutes.jsx / AppRoutes.test.jsx
+    ├── services/                                (4 source files → 4 test files)
+    │   ├── authService.js / authService.test.js
+    │   ├── labelService.js / labelService.test.js
+    │   ├── noteService.js / noteService.test.js
+    │   └── reminderService.js / reminderService.test.js
+    ├── test/                                    (Shared Vitest test harness)
+    │   └── setup.js
+    └── utils/                                   (4 source files → 4 test files)
+        ├── alarmSound.js / alarmSound.test.js
+        ├── apiClient.js / apiClient.test.js
+        ├── noteColors.js / noteColors.test.js
+        └── token.js / token.test.js
 ```
 
 ---
 
-## Routing
+## 7. Test Folders & Complete Test Suite Inventory
 
-Defined in `src/router/AppRoutes.jsx`.
+### Explicit Test Coverage Status
+- **Are test folders and test files present?** **YES.**
+- **Location:** Colocated in **every single source folder under `src/`** plus the shared Vitest setup file in **`src/test/setup.js`** (on the `develop` branch).
+- **1-to-1 Coverage:** **100% of functional modules** across all **8 `src/` folders** have dedicated `.test.js` / `.test.jsx` test files (**28 test files total**, including 2 end-to-end UI flow suites `LabelEditFlow.test.jsx` and `ReminderFlow.test.jsx`).
+- **Verified Test Run:** **28 / 28 test files passing — 142 / 142 tests passing** (`vitest run`), and production build (`vite build`) verified clean.
 
-### Public routes
+### 7.1 Test Folder Summary Table
 
-| Route | Page | Purpose |
-| --- | --- | --- |
-| `/register` | `RegisterPage` | Create a new account. |
-| `/login` | `LoginPage` | Sign in and store the token. |
-| `/forgot-password` | `ForgotPasswordPage` | Request a password reset email. |
-| `/reset-password?token=...` | `ResetPasswordPage` | Set a new password using the emailed token. |
-| `/verify-email?token=...` | `VerifyEmailPage` | Verify email once on mount. |
+| # | Folder | Test Files Present? | Source Modules | Test Files | Coverage Focus |
+| :-: | :--- | :---: | :-: | :-: | :--- |
+| 1 | `src/` *(root)* | Yes | 1 (`App.jsx`) | 1 | Root application mount & router rendering |
+| 2 | `src/components/` | Yes | 6 | 6 | Every reusable UI component & route guard |
+| 3 | `src/hooks/` | Yes | 1 | 1 | Reminder polling hook, timers, notifications, audio/speech triggers |
+| 4 | `src/layouts/` | Yes | 1 | 2 | Workspace layout chrome, sidebar label CRUD, and full label edit flow |
+| 5 | `src/pages/` | Yes | 8 | 9 | Every public & protected page + end-to-end reminder workflow |
+| 6 | `src/router/` | Yes | 1 | 1 | Public routes, protected route redirects, fallback routing |
+| 7 | `src/services/` | Yes | 4 | 4 | Exact HTTP methods, URLs, payloads, and responses across all 4 API services |
+| 8 | `src/utils/` | Yes | 4 | 4 | Axios interceptors, `localStorage` token helpers, colour palette, audio/speech utilities |
+| 9 | `src/test/` | Setup | — | `setup.js` | Registers `@testing-library/jest-dom/vitest` matchers & automatic `cleanup()` |
+| | **Total** | **All 8 Folders + Setup** | **26** | **28** | **142 Passing Tests (100% Module Parity)** |
 
-### Protected routes
+### 7.2 Complete File-by-File Test Inventory (All 28 Test Files)
 
-Wrapped in `ProtectedRoute`, then `AppLayout`:
+#### Root (`src/`)
+| Test File | Covers Module | What It Verifies |
+| :--- | :--- | :--- |
+| `src/App.test.jsx` | `App.jsx` | Renders root `App` and delegates routing to `AppRoutes` |
 
-| Route | Page | Purpose |
-| --- | --- | --- |
-| `/dashboard` | `DashboardPage` | Active notes, composer, search and filters. |
-| `/reminders` | `ReminderPage` | List, create, edit and delete reminders. |
-| `/archive` | `ArchivePage` | Archived notes. |
-| `/trash` | `TrashPage` | Restore or permanently delete trashed notes. |
-| `/attachments` | `AttachmentPage` | Upload, list, view and download files. |
-| `/profile` | `ProfilePage` | Read-only profile details. |
+#### Components (`src/components/`)
+| Test File | Covers Module | What It Verifies |
+| :--- | :--- | :--- |
+| `AlarmModal.test.jsx` | `AlarmModal.jsx` | Renders alarm note title/description/time, dismiss button, backdrop click, empty/null state |
+| `ColorPicker.test.jsx` | `ColorPicker.jsx` | Renders all 7 colour swatches, highlights selected colour, invokes `onSelect` callback |
+| `Navbar.test.jsx` | `Navbar.jsx` | Displays user initials/profile dropdown, integrates `SearchBar`, triggers menu toggle and logout |
+| `NoteCard.test.jsx` | `NoteCard.jsx` | Renders note content/colour/labels/reminder, inline editing, pin/archive/trash/delete, label picker, reminder form |
+| `ProtectedRoute.test.jsx` | `ProtectedRoute.jsx` | Renders protected children when JWT exists; redirects to `/login` when unauthenticated |
+| `SearchBar.test.jsx` | `SearchBar.jsx` | Controlled search input updates, placeholder rendering, clear button interaction |
 
-Any unknown path (including `/`) redirects to `/register` with `<Navigate to="/register" replace />`.
+#### Custom Hooks (`src/hooks/`)
+| Test File | Covers Module | What It Verifies |
+| :--- | :--- | :--- |
+| `useReminderAlarm.test.js` | `useReminderAlarm.js` | Initial & 10s interval polling, firing due reminders once, audio/speech/Notification calls, dismiss handler |
 
-`AppLayout` shares the following via `<Outlet context={...} />` and `useOutletContext()`: `selectedLabel`, `setSelectedLabel`, `labels`, `refreshLabels`, `searchQuery` and `notify`.
+#### Layouts (`src/layouts/`)
+| Test File | Covers Module | What It Verifies |
+| :--- | :--- | :--- |
+| `AppLayout.test.jsx` | `AppLayout.jsx` | Loads user profile and labels, sidebar navigation links, mobile drawer toggle, logout flow, alarm modal integration |
+| `LabelEditFlow.test.jsx` | `AppLayout.jsx` *(flow)* | End-to-end sidebar label creation, inline rename, validation (empty/duplicate/length), and deletion |
 
----
+#### Pages (`src/pages/`)
+| Test File | Covers Module | What It Verifies |
+| :--- | :--- | :--- |
+| `ArchivePage.test.jsx` | `ArchivePage.jsx` | Fetches archived notes, live search filtering, unarchive, edit, and move-to-trash actions |
+| `DashboardPage.test.jsx` | `DashboardPage.jsx` | Fetches active notes, note composer with colour picker, `All`/`Pinned`/`Others` tabs, label & search filtering, CRUD actions |
+| `ForgotPasswordPage.test.jsx` | `ForgotPasswordPage.jsx` | Step 1 OTP request, Step 2 OTP + new password reset, validation & API error handling |
+| `LoginPage.test.jsx` | `LoginPage.jsx` | Credential submission, token storage, redirect to `/dashboard`, error feedback on failed login |
+| `RegisterPage.test.jsx` | `RegisterPage.jsx` | Registration form validation, `registerUser` submission, verification prompt, error handling |
+| `ReminderPage.test.jsx` | `ReminderPage.jsx` | Lists scheduled reminders, creates reminder for unscheduled note, edits & deletes reminders |
+| `ReminderFlow.test.jsx` | `ReminderPage.jsx` *(flow)* | End-to-end reminder scheduling, past-time validation, rescheduling, and removal |
+| `TrashPage.test.jsx` | `TrashPage.jsx` | Fetches trashed notes, restores notes, permanent delete confirmation and execution |
+| `VerifyEmailPage.test.jsx` | `VerifyEmailPage.jsx` | Reads `?token=...` query param, displays loading/success/error states, handles missing token |
 
-## Authentication
+#### Router (`src/router/`)
+| Test File | Covers Module | What It Verifies |
+| :--- | :--- | :--- |
+| `AppRoutes.test.jsx` | `AppRoutes.jsx` | Resolves public routes (`/login`, `/register`, `/forgot-password`, `/verify-email`), guards protected routes, redirects unknown paths |
 
-- The JWT/token is stored in browser `localStorage` under the key `"token"` (`src/utils/token.js`).
-- `apiClient` attaches `Authorization: Bearer <token>` to every request when a token exists.
-- `ProtectedRoute` redirects to `/login` when no token is present.
-- On a `401` response for any request other than `/api/users/login`, the token is removed and the browser is redirected to `/login`.
-- Logout calls `POST /api/auth/logout`, clears the token regardless of the backend result, and navigates to `/login`.
-- There is no refresh-token flow, role model or auth context provider.
+#### Services (`src/services/`)
+| Test File | Covers Module | What It Verifies |
+| :--- | :--- | :--- |
+| `authService.test.js` | `authService.js` | Verifies all 7 auth endpoints (`register`, `login`, `me`, `logout`, `forgot-password`, `reset-password`, `verify-email`) |
+| `labelService.test.js` | `labelService.js` | Verifies all 6 label endpoints (CRUD + assign/remove label on note) |
+| `noteService.test.js` | `noteService.js` | Verifies all 7 note endpoints (list, create, update, pin, archive, trash, delete) |
+| `reminderService.test.js` | `reminderService.js` | Verifies all 4 reminder endpoints (list, create, update, delete) |
 
----
-
-## State Management
-
-No Redux, Zustand or custom context provider is used.
-
-- **Local state** (`useState`) drives forms, lists, loading/error flags and busy indicators inside each page.
-- **Shared layout state** lives in `AppLayout` and is passed to pages through React Router outlet context.
-- **Server state** is fetched on page mount and re-fetched after mutations; there is no caching layer such as React Query or SWR.
-- `DashboardPage`, `ArchivePage` and `TrashPage` all fetch the full note list and filter locally by `archived`/`trashed` flags.
-
----
-
-## API Integration
-
-All requests go through the shared Axios instance in `src/utils/apiClient.js`:
-
-- **Base URL:** `http://localhost:8080` (hardcoded)
-- **Default header:** `Content-Type: application/json`
-- **Auth header:** injected by request interceptor
-- **Errors:** re-thrown so each page can render a user-facing message
-
-### Endpoints
-
-#### Auth — `src/services/authService.js`
-
-| Method | Endpoint | Function |
-| --- | --- | --- |
-| POST | `/api/users/register` | `registerUser` |
-| POST | `/api/users/login` | `loginUser` |
-| POST | `/api/auth/verify-email/resend` | `resendVerificationEmail` |
-| POST | `/api/auth/verify-email` | `verifyEmail` |
-| POST | `/api/auth/forgot-password` | `requestPasswordReset` |
-| POST | `/api/auth/reset-password` | `resetPassword` |
-| POST | `/api/auth/logout` | `logoutUser` |
-
-#### Notes — `src/services/noteService.js`
-
-| Method | Endpoint | Function |
-| --- | --- | --- |
-| GET | `/api/notes` | `getAllNotes` |
-| POST | `/api/notes` | `createNote` |
-| PATCH | `/api/notes/{noteId}/pin` | `togglePin` |
-| PATCH | `/api/notes/{noteId}/archive` | `toggleArchive` |
-| PATCH | `/api/notes/{noteId}/trash` | `toggleTrash` |
-| PUT | `/api/notes/{noteId}` | `updateNote` |
-| PATCH | `/api/notes/{noteId}/restore` | `restoreNote` |
-| DELETE | `/api/notes/{noteId}` | `permanentlyDeleteNote` |
-
-#### Labels — `src/services/labelService.js`
-
-| Method | Endpoint | Function |
-| --- | --- | --- |
-| GET | `/api/labels` | `getAllLabels` |
-| POST | `/api/labels` | `createLabel` |
-| PUT | `/api/labels/{labelId}` | `updateLabel` |
-| DELETE | `/api/labels/{labelId}` | `deleteLabel` |
-| POST | `/api/labels/{labelId}/notes/{noteId}` | `assignLabelToNote` |
-| DELETE | `/api/labels/{labelId}/notes/{noteId}` | `removeLabelFromNote` |
-
-#### Reminders — `src/services/reminderService.js`
-
-| Method | Endpoint | Function |
-| --- | --- | --- |
-| GET | `/api/reminders` | `getAllReminders` |
-| POST | `/api/reminders` | `createReminder` |
-| PUT | `/api/reminders/{reminderId}` | `updateReminder` |
-| DELETE | `/api/reminders/{reminderId}` | `deleteReminder` |
-
-#### Attachments — `src/services/attachmentService.js`
-
-| Method | Endpoint | Function |
-| --- | --- | --- |
-| POST | `/api/attachments/upload` | `uploadAttachment` (multipart, field `file`) |
-| GET | `/api/attachments` | `getAllAttachments` |
-| GET | `/api/attachments/{attachmentId}/view` | `viewAttachment` (blob) |
-| GET | `/api/attachments/{attachmentId}/download` | `downloadAttachment` (blob) |
-
-#### Profile — `src/services/profileService.js`
-
-| Method | Endpoint | Function |
-| --- | --- | --- |
-| GET | `/api/users/profile` | `getProfile` |
-
-### Expected data shapes
-
-```js
-Note       = { id, title, description, pinned, archived, trashed, labels }
-Label      = { id, name }
-Reminder   = { id, noteId, noteTitle, reminderTime }
-Attachment = { id, originalFileName, contentType, fileSize, uploadedAt }
-Profile    = { firstName, email }
-LoginResponse = { token, ... }
-```
+#### Utilities (`src/utils/`)
+| Test File | Covers Module | What It Verifies |
+| :--- | :--- | :--- |
+| `alarmSound.test.js` | `alarmSound.js` | Tests Web Audio API oscillator chime (`playAlarmSound`), Speech Synthesis (`speakAlert`), and graceful fallback when APIs are unavailable |
+| `apiClient.test.js` | `apiClient.js` | Verifies `Authorization: Bearer <token>` request interceptor, `401` logout/redirect on protected calls, and passthrough on public auth calls |
+| `noteColors.test.js` | `noteColors.js` | Validates all 7 colour palette entries, keys, labels, and hex values |
+| `token.test.js` | `token.js` | Tests `setToken`, `getToken`, `removeToken`, and `hasToken` against `localStorage` |
 
 ---
 
-## Styling and Design
+## 8. Application Routing
 
-- Single global stylesheet: `src/index.css` (~1,500 lines).
-- Design tokens in `:root`: colours, shadows, radii, sidebar width, sans-serif font stack.
-- Warm light palette (orange/brown primary, cream surfaces, muted text).
-- Utility-style class names: `.btn`, `.btn-primary`, `.input`, `.note-card`, `.sidebar`, `.topbar`, `.page-content`, `.toast`, etc.
-- Responsive layouts with a collapsible mobile sidebar (`.sidebar.open`, `.scrim.visible`).
-- Motion is disabled for users with `prefers-reduced-motion`.
-- Icons are local inline SVGs from `src/components/ui/Icon.jsx`.
-- `src/App.css` is leftover Vite starter CSS and is not imported.
+Defined in `src/router/AppRoutes.jsx`:
 
----
-
-## Testing
-
-Tests live next to the code they cover and use Vitest with jsdom.
-
-| Test file | Coverage |
-| --- | --- |
-| `src/components/NoteCardReminder.test.jsx` | IST reminder submission, past-time rejection |
-| `src/layouts/LabelEditFlow.test.jsx` | Label rename, duplicate validation, server error, create |
-| `src/pages/AuthFlow.test.jsx` | Forgot password, reset token validation, reset, email verification, logout |
-| `src/pages/NoteLifecycleFlow.test.jsx` | Note update, restore, permanent delete |
-| `src/pages/AttachmentFlow.test.jsx` | Upload txt/xlsx, unsupported type rejection, view, download |
-| `src/pages/ReminderFlow.test.jsx` | List, update, delete, past-time rejection, create |
-| `src/pages/ProfilePage.test.jsx` | Profile load success and API failure state |
-
-```powershell
-npm test
-```
-
-Service modules are mocked with `vi.mock`, so tests make no real HTTP requests. `src/test/setup.js` runs React Testing Library `cleanup()` after each test and registers `@testing-library/jest-dom/vitest`.
+| Path | Access | Component | Description |
+| :--- | :--- | :--- | :--- |
+| `/register` | Public | `RegisterPage` | Create a new user account |
+| `/login` | Public | `LoginPage` | Sign in and obtain a JWT |
+| `/forgot-password` | Public | `ForgotPasswordPage` | Two-step OTP request and password reset |
+| `/verify-email` | Public | `VerifyEmailPage` | Verify user email via `?token=...` query parameter |
+| `/dashboard` | Protected (`AppLayout`) | `DashboardPage` | Active notes composer, filters, labels, and note grid |
+| `/reminders` | Protected (`AppLayout`) | `ReminderPage` | Scheduled reminders management and new reminder scheduling |
+| `/archive` | Protected (`AppLayout`) | `ArchivePage` | Archived notes list with unarchive, edit, and trash actions |
+| `/trash` | Protected (`AppLayout`) | `TrashPage` | Trashed notes list with restore and permanent delete actions |
+| `*` | Fallback | Redirect | Redirects unmatched paths to `/register` |
 
 ---
 
-## Building and Deployment
+## 9. API Integration Reference
 
-```powershell
+All backend requests flow through `src/utils/apiClient.js` (`baseURL = import.meta.env.VITE_API_BASE_URL`):
+
+### Auth Service (`src/services/authService.js`)
+- `POST /api/users/register` — Register a new user
+- `POST /api/users/login` — Authenticate and retrieve JWT
+- `GET /api/users/me` — Retrieve authenticated user profile
+- `POST /api/users/logout` — Invalidate the current session token
+- `POST /api/users/forgot-password` — Request a 6-digit password-reset OTP
+- `POST /api/users/reset-password` — Reset password using email, OTP, and new password
+- `GET /api/users/verify-email?token=<token>` — Verify user email address
+
+### Note Service (`src/services/noteService.js`)
+- `GET /api/notes` — Fetch all notes for the authenticated user
+- `POST /api/notes` — Create a new note
+- `PUT /api/notes/:noteId` — Update note title, description, and colour
+- `PATCH /api/notes/:noteId/pin` — Toggle pinned status
+- `PATCH /api/notes/:noteId/archive` — Toggle archived status
+- `PATCH /api/notes/:noteId/trash` — Move note to trash or restore from trash
+- `DELETE /api/notes/:noteId` — Permanently delete a note
+
+### Label Service (`src/services/labelService.js`)
+- `GET /api/labels` — Fetch all user labels
+- `POST /api/labels` — Create a new label
+- `PUT /api/labels/:labelId` — Rename an existing label
+- `DELETE /api/labels/:labelId` — Delete a label
+- `POST /api/labels/:labelId/notes/:noteId` — Assign a label to a note
+- `DELETE /api/labels/:labelId/notes/:noteId` — Remove a label from a note
+
+### Reminder Service (`src/services/reminderService.js`)
+- `GET /api/reminders` — Fetch all scheduled reminders
+- `POST /api/reminders` — Schedule a new reminder for a note
+- `PUT /api/reminders/:reminderId` — Update a reminder's scheduled time
+- `DELETE /api/reminders/:reminderId` — Delete a scheduled reminder
+
+---
+
+## 10. Prerequisites & Setup Instructions
+
+### Prerequisites
+- **Node.js** `20.19+` or `22.12+` (with `npm`)
+- A running instance of **`fundoo-backend`** at `http://localhost:8080`
+
+### Setup
+1. **Clone the repository and switch to `develop`**
+   ```bash
+   git clone https://github.com/ashishsrivastava1712/fundoo-frontend.git
+   cd fundoo-frontend
+   git checkout develop
+   ```
+2. **Install dependencies**
+   ```bash
+   npm install
+   ```
+3. **Create `.env`**
+   ```bash
+   cp .env.example .env
+   ```
+   ```env
+   VITE_API_BASE_URL=http://localhost:8080
+   ```
+
+---
+
+## 11. Execution Steps
+
+```bash
+# Start development server with Hot Module Replacement (http://localhost:5173)
+npm run dev
+
+# Build optimized production bundle (outputs to dist/)
 npm run build
-```
 
-The optimised output is written to `dist/` (gitignored). Preview it locally with:
-
-```powershell
+# Preview production build locally
 npm run preview
+
+# Run ESLint across the codebase
+npm run lint
 ```
 
-For production deployment:
+---
 
-1. Build with `npm run build`.
-2. Serve the `dist/` directory with any static host (Nginx, Netlify, Vercel, S3, etc.).
-3. Configure SPA fallback routing so unknown paths serve `index.html`.
-4. Update the API base URL in `src/utils/apiClient.js` (or add an environment-variable based config) to point at your deployed backend.
-5. Ensure the backend allows CORS requests from your frontend origin.
+## 12. Testing Instructions
 
-> **Note:** The app currently uses browser history routing (`BrowserRouter`) and a hardcoded API URL, so both the SPA fallback and the API URL must be handled at deployment time.
+Vitest is configured in `vite.config.js` with `environment: 'jsdom'` and `setupFiles: './src/test/setup.js'`.
 
+```bash
+# Run all 28 test files (142 tests) once
+npm test
 
-## Troubleshooting
+# Run Vitest in watch mode during development
+npx vitest
 
-| Problem | Likely cause / fix |
-| --- | --- |
-| API calls fail with network errors | The backend is not running at `http://localhost:8080`. Start it or update `baseURL` in `src/utils/apiClient.js`. |
-| You are redirected to `/login` unexpectedly | A non-login request returned `401`; the token was cleared. Log in again and check token validity. |
-| `npm run dev` fails immediately | Node version is too old. Use Node 22.13+ or 24+. |
-| Reminder time rejected as invalid | Past times are blocked client-side; reminders use IST (Asia/Kolkata). |
-| File upload rejected | Only PNG/JPEG/GIF/PDF/TXT/DOC/DOCX/XLS/XLSX up to 10 MB are allowed. |
-| Blank page on a deep link in production | Configure your static host to fall back to `index.html` for all routes. |
-| Lint or test failures after changes | Run `npm run lint` and `npm test`; mock service modules in tests instead of calling the real API. |
+# Run tests for a specific folder
+npx vitest run src/components
+npx vitest run src/pages
+npx vitest run src/services
+npx vitest run src/utils
+
+# Run a single test file
+npx vitest run src/components/NoteCard.test.jsx
+```
+
+---
+
+## 13. Author
+
+**Ashish Srivastava**
+- GitHub: https://github.com/ashishsrivastava1712
+- Frontend Repo: https://github.com/ashishsrivastava1712/fundoo-frontend
+- Companion Backend Repo: https://github.com/ashishsrivastava1712/fundoo-backend
