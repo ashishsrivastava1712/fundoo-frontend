@@ -19,6 +19,7 @@ A modern, responsive **React 19 + Vite 8** single-page application (SPA) for **F
 9. [API Integration Reference](#9-api-integration-reference)
 10. [Prerequisites & Setup Instructions](#10-prerequisites--setup-instructions)
 11. [Execution Steps](#11-execution-steps)
+11b. [How to Clone, Set Up & Run (For Other Users)](#how-to-clone-set-up--run-for-other-users)
 11a. [How to Start the Application](#how-to-start-the-application)
 12. [Testing Instructions](#12-testing-instructions)
 13. [Author](#13-author)
@@ -497,6 +498,75 @@ npm run preview
 # Run ESLint across the codebase
 npm run lint
 ```
+
+---
+
+## How to Clone, Set Up & Run (For Other Users)
+
+Anyone cloning this repository onto a new machine (reviewers, teammates, or contributors) can get up and running in a few minutes:
+
+### 1. Check Prerequisites
+- **Git** (`git --version`)
+- **Node.js 20.19+ or 22.12+** and **npm** (`node -v && npm -v`)
+- Running **`fundoo-backend`** server on `http://localhost:8080` *(not required to run the 142 automated Vitest tests!)*
+
+### 2. Clone the Repository
+```bash
+# Option A: HTTPS (recommended for quick cloning)
+git clone https://github.com/ashishsrivastava1712/fundoo-frontend.git
+cd fundoo-frontend
+
+# Option B: SSH (if you have GitHub SSH keys configured)
+git clone git@github.com:ashishsrivastava1712/fundoo-frontend.git
+cd fundoo-frontend
+```
+*(If you plan to submit changes via Pull Request, click **Fork** on GitHub first and clone your forked repository URL instead.)*
+
+### 3. Switch to the Code Branch (`develop`)
+> **Important:** The default `main` branch contains only the project documentation (`README.md`). All application source code and automated tests live on the **`develop`** branch.
+
+```bash
+git fetch --all
+git checkout develop
+```
+
+### 4. Configure Your Local Machine
+1. Install all npm packages:
+   ```bash
+   npm install
+   ```
+2. Create your own local `.env` file from `.env.example`:
+   ```bash
+   # macOS / Linux / Git Bash
+   cp .env.example .env
+
+   # Windows PowerShell
+   Copy-Item .env.example .env
+   ```
+   Ensure `.env` points to your backend URL (without `/api`):
+   ```env
+   VITE_API_BASE_URL=http://localhost:8080
+   ```
+
+### 5. Run Tests & Start the Application
+```bash
+# 1. Run all 28 test files (142 Vitest + React Testing Library tests)
+npm test
+
+# 2. Start the Vite development server on http://localhost:5173
+npm run dev
+
+# 3. Verify production bundle build
+npm run build
+```
+**IDE Setup (VS Code / WebStorm):** Open the cloned `fundoo-frontend` folder after switching to `develop`, run `npm install`, and start `npm run dev` in the integrated terminal.
+
+**Verify:** Open **`http://localhost:5173`** in your browser to register/login against your running `fundoo-backend`.
+
+### 6. Common First-Time Setup Tips
+- **Don't see `src/` after cloning?** Run `git checkout develop` — you are still on the documentation-only `main` branch.
+- **Port conflict (`8080` or `5173` already in use)?** Stop the process occupying the port or override the port locally before starting.
+- **Permission error on `./mvnw` (macOS/Linux)?** Run `chmod +x mvnw` once before executing `./mvnw`.
 
 ---
 
