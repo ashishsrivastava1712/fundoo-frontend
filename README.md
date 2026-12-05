@@ -19,6 +19,7 @@ A modern, responsive **React 19 + Vite 8** single-page application (SPA) for **F
 9. [API Integration Reference](#9-api-integration-reference)
 10. [Prerequisites & Setup Instructions](#10-prerequisites--setup-instructions)
 11. [Execution Steps](#11-execution-steps)
+11a. [How to Start the Application](#how-to-start-the-application)
 12. [Testing Instructions](#12-testing-instructions)
 13. [Author](#13-author)
 
@@ -496,6 +497,46 @@ npm run preview
 # Run ESLint across the codebase
 npm run lint
 ```
+
+---
+
+## How to Start the Application
+
+Quick-start checklist to launch **Fundoo Notes Frontend** locally:
+
+### Step 1: Clone & Switch to `develop`
+```bash
+git clone https://github.com/ashishsrivastava1712/fundoo-frontend.git
+cd fundoo-frontend
+git checkout develop
+```
+
+### Step 2: Install Dependencies
+```bash
+npm install
+```
+
+### Step 3: Create `.env` Pointing to the Backend
+```bash
+cp .env.example .env
+```
+Verify `.env` contains:
+```env
+VITE_API_BASE_URL=http://localhost:8080
+```
+*(Ensure `fundoo-backend` is already running on `http://localhost:8080`.)*
+
+### Step 4: Start the Vite Development Server
+```bash
+npm run dev
+```
+
+### Step 5: Open in Your Browser
+Navigate to **`http://localhost:5173`**:
+- Register a new account at `/register` (or log in at `/login`)
+- After signing in, you are redirected to `/dashboard` where you can create, colour-code, label, archive, trash, and set real-time reminder alarms on notes.
+
+*(For a production preview build, run `npm run build` followed by `npm run preview`.)*
 
 ---
 
